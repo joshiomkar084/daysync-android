@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.DaySync" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="colorPrimary">#FF6A00</item>
+        <item name="colorPrimaryDark">#E65C00</item>
+        <item name="colorAccent">#FF6A00</item>
+        <item name="android:statusBarColor">#FF6A00</item>
+        <item name="android:navigationBarColor">#FFFFFF</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowBackground">#FFF5EE</item>
+    </style>
+</resources>

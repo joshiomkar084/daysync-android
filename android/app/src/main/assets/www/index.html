@@ -1,0 +1,1321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="theme-color" content="#FF6A00" />
+<title>DaySync — Orange &amp; White Daily Timetable, GPS Walk &amp; Focus Shield</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<style>
+  :root {
+    --bg-peach: #FFF5EE;
+    --surface: #FFFFFF;
+    --surface-soft: #FFF8F3;
+    --border: #F4DEC9;
+    --orange: #FF6A00;
+    --orange-dark: #E05800;
+    --orange-light: #FFEDD5;
+    --orange-tint: #FFF3E8;
+    --ink: #27272A;
+    --ink-soft: #52525B;
+    --muted: #71717A;
+    --green: #15803D;
+    --green-bg: #DCFCE7;
+    --danger: #DC2626;
+    --danger-bg: #FEE2E2;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Plus Jakarta Sans", "Segoe UI", Roboto, sans-serif;
+    background: var(--bg-peach);
+    color: var(--ink);
+    display: flex;
+    justify-content: center;
+    min-height: 100vh;
+  }
+  .app-shell {
+    width: 100%;
+    max-width: 440px;
+    background: var(--bg-peach);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+  }
+
+  /* Auth & Onboarding Screens */
+  .screen-page {
+    display: none;
+    flex-direction: column;
+    min-height: 100vh;
+    padding: 22px 18px 32px;
+    background: linear-gradient(180deg, #FFF0E3 0%, #FFF8F3 50%, #FFFFFF 100%);
+  }
+  .screen-page.active { display: flex; }
+
+  .logo-badge {
+    width: 54px; height: 54px; border-radius: 16px;
+    background: linear-gradient(135deg, #FF7A1A 0%, #FF5500 100%);
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 10px 24px rgba(255, 106, 0, 0.28);
+    margin-bottom: 14px;
+  }
+  .auth-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 22px;
+    padding: 20px;
+    box-shadow: 0 12px 30px rgba(255, 106, 0, 0.08);
+    margin-top: 14px;
+  }
+  .seg-tabs {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+    background: var(--orange-tint); padding: 4px; border-radius: 12px;
+    margin-bottom: 16px;
+  }
+  .seg-btn {
+    border: none; background: transparent; padding: 9px; border-radius: 9px;
+    font-size: 13px; font-weight: 700; color: var(--ink-soft); cursor: pointer;
+  }
+  .seg-btn.active {
+    background: var(--surface); color: var(--orange);
+    box-shadow: 0 2px 8px rgba(255, 106, 0, 0.14);
+  }
+  .field-label {
+    display: block; font-size: 12px; font-weight: 700; color: var(--ink-soft);
+    margin-bottom: 6px; margin-top: 10px;
+  }
+  .input-box {
+    width: 100%; padding: 12px 14px; border-radius: 12px;
+    border: 1.5px solid var(--border); background: var(--surface);
+    color: var(--ink); font-size: 14px; outline: none;
+  }
+  .input-box:focus { border-color: var(--orange); box-shadow: 0 0 0 3px rgba(255,106,0,0.12); }
+  .otp-banner {
+    background: var(--orange-light); color: #9A3412; border: 1px dashed var(--orange);
+    border-radius: 12px; padding: 10px 12px; font-size: 12px; font-weight: 700;
+    margin: 12px 0; text-align: center; display: none;
+  }
+
+  /* Main App Shell */
+  #mainApp { display: none; flex-direction: column; min-height: 100vh; padding-bottom: 84px; }
+  #mainApp.active { display: flex; }
+
+  .topbar {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 16px;
+    display: flex; align-items: center; justify-content: space-between;
+    position: sticky; top: 0; z-index: 900;
+  }
+  .user-chip { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+  .avatar-circle {
+    width: 38px; height: 38px; border-radius: 50%;
+    background: linear-gradient(135deg, #FF7A1A, #FF5500);
+    color: #FFFFFF; font-weight: 800; font-size: 14px;
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden; border: 2px solid var(--orange-light);
+    flex-shrink: 0;
+  }
+  .avatar-circle img { width: 100%; height: 100%; object-fit: cover; }
+  .brand-text h1 { font-size: 15px; font-weight: 800; color: var(--ink); line-height: 1.15; }
+  .brand-text span { font-size: 11px; color: var(--orange); font-weight: 700; display: block; }
+  .top-actions { display: flex; align-items: center; gap: 8px; }
+  .icon-btn {
+    width: 36px; height: 36px; border-radius: 11px;
+    border: 1px solid var(--border); background: var(--surface-soft);
+    color: var(--orange); display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+  }
+
+  .view { display: none; padding: 14px; flex: 1; }
+  .view.active { display: block; }
+
+  /* Vibrant Orange Hero Card (Zero Black!) */
+  .hero-card {
+    background: linear-gradient(135deg, #FF7A1A 0%, #FF5500 100%);
+    color: #FFFFFF;
+    border-radius: 20px;
+    padding: 18px;
+    margin-bottom: 14px;
+    box-shadow: 0 12px 26px rgba(255, 106, 0, 0.25);
+  }
+  .hero-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .badge-white {
+    background: rgba(255,255,255,0.22); color: #FFFFFF;
+    font-size: 10px; font-weight: 800; padding: 4px 9px; border-radius: 999px;
+    letter-spacing: 0.5px;
+  }
+  .clock-txt { font-size: 12px; color: rgba(255,255,255,0.9); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .hero-title { font-size: 21px; font-weight: 800; margin-bottom: 3px; }
+  .hero-sub { font-size: 12px; color: rgba(255,255,255,0.88); margin-bottom: 12px; }
+  .countdown-row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+  .countdown-val { font-size: 28px; font-weight: 800; color: #FFFFFF; font-variant-numeric: tabular-nums; }
+  .next-txt { font-size: 11px; color: rgba(255,255,255,0.9); font-weight: 600; }
+  .prog-track { width: 100%; height: 7px; background: rgba(255,255,255,0.28); border-radius: 99px; overflow: hidden; }
+  .prog-fill { height: 100%; background: #FFFFFF; width: 0%; border-radius: 99px; transition: width 0.5s ease; }
+
+  /* KPI Strip */
+  .kpi-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+  .kpi-box {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 15px; padding: 11px 8px; text-align: center;
+  }
+  .kpi-box strong { display: block; font-size: 15px; font-weight: 800; color: var(--orange); }
+  .kpi-box span { font-size: 10px; color: var(--muted); font-weight: 700; text-transform: uppercase; }
+
+  .sec-head { display: flex; justify-content: space-between; align-items: center; margin: 12px 0 9px; }
+  .sec-head h2 { font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.4px; color: var(--ink); }
+  .sec-head span { font-size: 12px; color: var(--orange); font-weight: 700; }
+
+  /* Cards & Buttons */
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 18px; padding: 15px; margin-bottom: 12px;
+    box-shadow: 0 4px 14px rgba(255, 106, 0, 0.04);
+  }
+  .btn {
+    width: 100%; padding: 12px 14px; border-radius: 13px; border: none;
+    font-size: 13px; font-weight: 800; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  }
+  .btn-orange {
+    background: linear-gradient(135deg, #FF7A1A 0%, #FF5500 100%);
+    color: #FFFFFF; box-shadow: 0 6px 16px rgba(255,106,0,0.22);
+  }
+  .btn-soft { background: var(--orange-light); color: #C2410C; }
+  .btn-outline { background: var(--surface); color: var(--orange); border: 1.5px solid var(--orange); }
+  .btn-danger-soft { background: var(--danger-bg); color: var(--danger); }
+  .btn-sm { padding: 7px 11px; font-size: 11px; border-radius: 9px; width: auto; }
+
+  /* Slots */
+  .slot-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 12px; border: 1px solid var(--border); border-radius: 15px;
+    margin-bottom: 8px; background: var(--surface);
+  }
+  .slot-item.now { border: 2px solid var(--orange); background: var(--orange-tint); }
+  .slot-item.done { opacity: 0.65; background: #FFFBF7; }
+  .slot-left { display: flex; align-items: center; gap: 10px; flex: 1; cursor: pointer; }
+  .chk {
+    width: 22px; height: 22px; border-radius: 7px; border: 2px solid var(--orange);
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0; background: #FFFFFF;
+  }
+  .chk.checked { background: var(--orange); color: #FFFFFF; }
+  .slot-time { font-size: 11px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .slot-name { font-size: 14px; font-weight: 700; color: var(--ink); margin-top: 1px; }
+  .slot-item.done .slot-name { text-decoration: line-through; }
+  .slot-right { display: flex; align-items: center; gap: 6px; }
+  .cat-tag {
+    font-size: 10px; font-weight: 800; padding: 4px 8px; border-radius: 7px;
+    text-transform: uppercase;
+  }
+  .cat-tag.Study { background: var(--orange); color: #FFFFFF; }
+  .cat-tag.Workout { background: #FFEDD5; color: #C2410C; }
+  .cat-tag.Sleep { background: #FEF3C7; color: #92400E; }
+  .cat-tag.Wellness { background: #DCFCE7; color: #166534; }
+  .cat-tag.Personal { background: #F4F4F5; color: #52525B; }
+  .mini-edit-btn {
+    width: 28px; height: 28px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--surface-soft); color: var(--orange);
+    display: flex; align-items: center; justify-content: center; cursor: pointer;
+  }
+
+  /* Live Map */
+  .map-box {
+    width: 100%; height: 265px; border-radius: 18px;
+    border: 1.5px solid var(--border); overflow: hidden;
+    position: relative; background: #FFF0E5; margin-bottom: 10px;
+  }
+  #liveLeafletMap { width: 100%; height: 100%; z-index: 1; }
+  .map-pill {
+    position: absolute; top: 10px; left: 10px; z-index: 500;
+    background: rgba(255,255,255,0.95); color: var(--ink);
+    font-size: 11px; font-weight: 800; padding: 6px 10px; border-radius: 10px;
+    border: 1px solid var(--border); box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+  }
+  .weather-pill {
+    position: absolute; top: 10px; right: 10px; z-index: 500;
+    background: var(--orange); color: #FFFFFF;
+    font-size: 11px; font-weight: 800; padding: 6px 10px; border-radius: 10px;
+    box-shadow: 0 4px 12px rgba(255,106,0,0.28);
+  }
+  .telemetry-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+  .tel-box {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 14px; padding: 10px 6px; text-align: center;
+  }
+  .tel-box strong { font-size: 16px; font-weight: 800; color: var(--orange); display: block; }
+  .tel-box span { font-size: 10px; color: var(--muted); font-weight: 700; text-transform: uppercase; }
+
+  /* Permissions & Bars */
+  .perm-row {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    padding: 11px 0; border-bottom: 1px solid #F8E8DA; font-size: 12px;
+  }
+  .perm-row:last-child { border-bottom: none; }
+  .perm-title { font-weight: 700; color: var(--ink); display: block; }
+  .perm-desc { font-size: 11px; color: var(--muted); }
+  .status-pill {
+    font-size: 10px; font-weight: 800; padding: 5px 10px; border-radius: 999px; flex-shrink: 0;
+  }
+  .status-pill.ok { background: var(--green-bg); color: var(--green); }
+  .status-pill.req { background: var(--orange-light); color: #C2410C; cursor: pointer; }
+
+  .ring-wrap { display: flex; flex-direction: column; align-items: center; padding: 8px 0; }
+  .cat-bar-row { margin-bottom: 12px; }
+  .cat-bar-top { display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; margin-bottom: 5px; }
+  .cat-bar-bg { height: 9px; background: var(--orange-tint); border-radius: 99px; overflow: hidden; }
+  .cat-bar-fill { height: 100%; background: linear-gradient(90deg, #FF8A33, #FF5500); border-radius: 99px; }
+
+  /* Crisp White & Orange Bottom Nav */
+  .bottom-nav {
+    position: fixed; bottom: 0; width: 100%; max-width: 440px;
+    background: var(--surface); display: grid; grid-template-columns: repeat(4, 1fr);
+    border-top: 1px solid var(--border); z-index: 950; padding: 6px 0 8px;
+    box-shadow: 0 -6px 20px rgba(255, 106, 0, 0.06);
+  }
+  .nav-btn {
+    background: transparent; border: none; color: var(--muted);
+    padding: 5px 4px; font-size: 11px; font-weight: 700; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+  }
+  .nav-btn svg { width: 20px; height: 20px; stroke: var(--muted); fill: none; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; }
+  .nav-btn.active { color: var(--orange); }
+  .nav-btn.active svg { stroke: var(--orange); }
+
+  /* Modals (White & Orange) */
+  .modal-backdrop {
+    display: none; position: fixed; inset: 0; background: rgba(255, 106, 0, 0.18);
+    backdrop-filter: blur(4px); z-index: 1200; align-items: flex-end; justify-content: center;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-sheet {
+    width: 100%; max-width: 440px; background: var(--surface);
+    border-top-left-radius: 24px; border-top-right-radius: 24px;
+    padding: 20px 18px 26px; border-top: 2px solid var(--orange-light);
+    box-shadow: 0 -12px 36px rgba(255, 106, 0, 0.16);
+    max-height: 90vh; overflow-y: auto;
+  }
+  .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .modal-head h3 { font-size: 16px; font-weight: 800; color: var(--ink); }
+</style>
+</head>
+<body>
+<div class="app-shell">
+
+  <!-- SCREEN 1: LOGIN WITH EMAIL OR MOBILE NO -->
+  <section id="screen-auth" class="screen-page">
+    <div class="logo-badge">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/>
+      </svg>
+    </div>
+    <h1 style="font-size:26px; font-weight:800; color:var(--ink);">Welcome to DaySync</h1>
+    <p style="font-size:13px; color:var(--ink-soft); margin-top:4px;">Sign in with your Email or Mobile Number to sync your timetable, alarms, live GPS walks &amp; focus shield.</p>
+
+    <div class="auth-card">
+      <div class="seg-tabs">
+        <button class="seg-btn active" id="tabMobile" onclick="setAuthMode('mobile')">Mobile No.</button>
+        <button class="seg-btn" id="tabEmail" onclick="setAuthMode('email')">Email Address</button>
+      </div>
+
+      <div id="authMobileBox">
+        <label class="field-label">Mobile Number (+91)</label>
+        <input class="input-box" id="authMobileInput" type="tel" maxlength="10" placeholder="Enter 10-digit mobile number" />
+      </div>
+      <div id="authEmailBox" style="display:none;">
+        <label class="field-label">Email Address</label>
+        <input class="input-box" id="authEmailInput" type="email" placeholder="you@example.com" />
+      </div>
+
+      <button class="btn btn-orange" style="margin-top:14px;" id="btnSendOtp" onclick="sendLoginOtp()">Send Verification OTP</button>
+
+      <div class="otp-banner" id="otpDemoBanner"></div>
+
+      <div id="otpVerifyBox" style="display:none;">
+        <label class="field-label">Enter 6-Digit OTP</label>
+        <input class="input-box" id="otpInput" type="number" placeholder="Enter 6-digit OTP" />
+        <button class="btn btn-orange" style="margin-top:12px;" onclick="verifyLoginOtp()">Verify &amp; Continue</button>
+      </div>
+
+      <div style="text-align:center; margin-top:14px;">
+        <button class="btn btn-soft" onclick="quickGuestLogin()">Continue Instantly (Local Device Account)</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- SCREEN 2: CREATE PROFILE -->
+  <section id="screen-profile" class="screen-page">
+    <h1 style="font-size:24px; font-weight:800; color:var(--ink);">Create Your Profile</h1>
+    <p style="font-size:13px; color:var(--ink-soft); margin-top:4px;">Personalize DaySync with your name, photo, step goal, and starter timetable.</p>
+
+    <div class="auth-card">
+      <div style="display:flex; align-items:center; gap:14px; margin-bottom:10px;">
+        <div class="avatar-circle" style="width:62px; height:62px; font-size:22px;" id="setupAvatarPreview">OJ</div>
+        <div>
+          <label class="btn btn-soft btn-sm" style="cursor:pointer;">
+            Upload Photo
+            <input type="file" accept="image/*" style="display:none;" onchange="handleAvatarUpload(event)" />
+          </label>
+          <p style="font-size:11px; color:var(--muted); margin-top:4px;">Stored offline on your phone</p>
+        </div>
+      </div>
+
+      <label class="field-label">Full Name</label>
+      <input class="input-box" id="profName" placeholder="e.g. Omkar Joshi" />
+
+      <label class="field-label">Primary Daily Goal</label>
+      <input class="input-box" id="profGoal" placeholder="e.g. DevOps & Fitness Routine" value="Daily Study & Fitness Mastery" />
+
+      <label class="field-label">Daily Step Goal</label>
+      <input class="input-box" id="profStepsGoal" type="number" value="10000" />
+
+      <label class="field-label">Starter Timetable</label>
+      <select class="input-box" id="profStarter">
+        <option value="default16">Load 16-Block Study &amp; Workout Timetable (Recommended)</option>
+        <option value="blank">Start with Clean 3-Block Custom Template</option>
+      </select>
+
+      <button class="btn btn-orange" style="margin-top:16px;" onclick="saveProfileAndNext()">Save Profile &amp; Setup Permissions</button>
+    </div>
+  </section>
+
+  <!-- SCREEN 3: 5-STEP MOBILE PERMISSIONS WIZARD -->
+  <section id="screen-perms" class="screen-page">
+    <h1 style="font-size:24px; font-weight:800; color:var(--ink);">Enable Device Permissions</h1>
+    <p style="font-size:13px; color:var(--ink-soft); margin-top:4px;">Grant these permissions once so alarms, calendar auto-sync, live GPS walk map, step sensor, and social app blocker work seamlessly.</p>
+
+    <div class="auth-card">
+      <div class="perm-row">
+        <div><span class="perm-title">1. GPS Location</span><span class="perm-desc">Live street map &amp; walk distance tracking</span></div>
+        <span class="status-pill req" id="wiz-gps" onclick="grantPerm('all')">ALLOW</span>
+      </div>
+      <div class="perm-row">
+        <div><span class="perm-title">2. Notifications &amp; Exact Alarms</span><span class="perm-desc">Ring every timetable block on time</span></div>
+        <span class="status-pill req" id="wiz-alarm" onclick="grantPerm('exact')">ALLOW</span>
+      </div>
+      <div class="perm-row">
+        <div><span class="perm-title">3. Calendar Auto-Sync</span><span class="perm-desc">Add your timetable directly to Calendar</span></div>
+        <span class="status-pill req" id="wiz-cal" onclick="grantPerm('all')">ALLOW</span>
+      </div>
+      <div class="perm-row">
+        <div><span class="perm-title">4. Usage Access &amp; Overlay</span><span class="perm-desc">Block social apps during Study hours</span></div>
+        <span class="status-pill req" id="wiz-usage" onclick="grantPerm('usage')">ALLOW</span>
+      </div>
+      <div class="perm-row">
+        <div><span class="perm-title">5. Do Not Disturb Access</span><span class="perm-desc">Silence distractions during Study blocks</span></div>
+        <span class="status-pill req" id="wiz-dnd" onclick="grantPerm('dnd')">ALLOW</span>
+      </div>
+
+      <button class="btn btn-soft" style="margin-top:14px;" onclick="grantPerm('all')">Request Core Mobile Permissions</button>
+      <button class="btn btn-orange" style="margin-top:10px;" onclick="finishOnboarding()">Enter DaySync App</button>
+    </div>
+  </section>
+
+  <!-- MAIN APP -->
+  <div id="mainApp">
+    <header class="topbar">
+      <div class="user-chip" onclick="openProfileModal()">
+        <div class="avatar-circle" id="headerAvatar">DS</div>
+        <div class="brand-text">
+          <h1 id="headerUserName">DaySync</h1>
+          <span id="headerSubText">Local Offline Sync • Ready</span>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button class="icon-btn" onclick="openSlotModal(null)" title="Add Timetable Slot">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        </button>
+        <button class="icon-btn" onclick="openProfileModal()" title="Profile & Settings">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- TAB 1: CUSTOM TIMETABLE -->
+    <main id="view-timetable" class="view active">
+      <section class="hero-card">
+        <div class="hero-top">
+          <span class="badge-white" id="activeCatBadge">NOW ACTIVE</span>
+          <span class="clock-txt" id="liveClock">--:--:--</span>
+        </div>
+        <div class="hero-title" id="activeTitle">Loading...</div>
+        <div class="hero-sub" id="activeRange">--:-- – --:--</div>
+        <div class="countdown-row">
+          <span class="countdown-val" id="countdownTxt">00:00:00</span>
+          <span class="next-txt" id="upNextTxt">Up next: --</span>
+        </div>
+        <div class="prog-track"><div class="prog-fill" id="slotProgFill"></div></div>
+      </section>
+
+      <div class="kpi-strip">
+        <div class="kpi-box"><strong id="kpiStudy">0h 0m</strong><span>Study</span></div>
+        <div class="kpi-box"><strong id="kpiWorkout">0h 0m</strong><span>Workout</span></div>
+        <div class="kpi-box"><strong id="kpiSleep">0h 0m</strong><span>Sleep</span></div>
+      </div>
+
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px;">
+        <button class="btn btn-orange" onclick="syncClockAppAlarms()">Set Phone Alarms</button>
+        <button class="btn btn-outline" onclick="syncCalendarOnly()">Sync Calendar</button>
+      </div>
+
+      <div class="sec-head">
+        <h2>My Daily Timetable</h2>
+        <button class="btn btn-soft btn-sm" onclick="openSlotModal(null)">+ Add Slot</button>
+      </div>
+      <div id="slotsContainer"></div>
+    </main>
+
+    <!-- TAB 2: LIVE GPS WALK MAP + FREE WEATHER & LOCATION API -->
+    <main id="view-walk" class="view">
+      <div class="sec-head">
+        <h2>Live GPS Walk Map</h2>
+        <span id="gpsStatusTxt">Acquiring GPS...</span>
+      </div>
+      <div class="map-box">
+        <div id="liveLeafletMap"></div>
+        <div class="map-pill" id="mapCoordBadge">LIVE MAP • READY</div>
+        <div class="weather-pill" id="weatherBadge">--°C</div>
+      </div>
+      <div class="telemetry-grid">
+        <div class="tel-box"><strong id="walkDist">0.00 km</strong><span>Distance</span></div>
+        <div class="tel-box"><strong id="walkTime">00:00</strong><span>Duration</span></div>
+        <div class="tel-box"><strong id="walkPace">--:--</strong><span>Pace /km</span></div>
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px;">
+        <button class="btn btn-orange" id="btnToggleWalk" onclick="toggleWalkTracking()">Start Live Walk</button>
+        <button class="btn btn-outline" onclick="recenterLiveMap()">Center My GPS</button>
+      </div>
+      <div class="card">
+        <strong style="font-size:13px;">Saved Walk Sessions</strong>
+        <div id="walkHistoryList" style="margin-top:8px; font-size:12px; color:var(--ink-soft);">No walks recorded yet.</div>
+      </div>
+    </main>
+
+    <!-- TAB 3: STEP FIT & FOCUS SHIELD -->
+    <main id="view-steps" class="view">
+      <div class="sec-head">
+        <h2>Step Fit &amp; Focus Shield</h2>
+        <span id="sensorModeTxt">Hardware Sensor Ready</span>
+      </div>
+      <div class="card ring-wrap">
+        <svg width="164" height="164" viewBox="0 0 164 164">
+          <circle cx="82" cy="82" r="68" fill="none" stroke="#FFEDD5" stroke-width="14" />
+          <circle id="stepRingArc" cx="82" cy="82" r="68" fill="none" stroke="#FF6A00" stroke-width="14"
+            stroke-dasharray="427.3" stroke-dashoffset="427.3" stroke-linecap="round"
+            transform="rotate(-90 82 82)" />
+          <text x="82" y="79" text-anchor="middle" font-size="26" font-weight="800" fill="#27272A" id="stepCountBig">0</text>
+          <text x="82" y="99" text-anchor="middle" font-size="10" font-weight="700" fill="#71717A" id="stepGoalLabel">/ 10,000 STEPS</text>
+        </svg>
+      </div>
+
+      <div class="card">
+        <strong style="font-size:13px;">Mobile Permissions Status</strong>
+        <div style="margin-top:4px;">
+          <div class="perm-row">
+            <span>1. Usage Access (Social App Detection)</span>
+            <span class="status-pill req" id="perm-usage" onclick="grantPerm('usage')">GRANT</span>
+          </div>
+          <div class="perm-row">
+            <span>2. Display Over Apps (Focus Lock Screen)</span>
+            <span class="status-pill req" id="perm-overlay" onclick="grantPerm('overlay')">GRANT</span>
+          </div>
+          <div class="perm-row">
+            <span>3. Do Not Disturb Access</span>
+            <span class="status-pill req" id="perm-dnd" onclick="grantPerm('dnd')">GRANT</span>
+          </div>
+          <div class="perm-row">
+            <span>4. Exact Alarms &amp; GPS/Calendar</span>
+            <span class="status-pill req" id="perm-gpscal" onclick="grantPerm('all')">GRANT</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <strong style="font-size:13px;">Study-Time DND &amp; Social App Shield</strong>
+        <p style="font-size:12px; color:var(--ink-soft); margin:6px 0 10px;">
+          Automatically locks Instagram, Facebook, Snapchat, X, Reddit &amp; WhatsApp during all your custom Study slots.
+        </p>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
+          <button class="btn btn-orange" id="dndToggleBtn" onclick="toggleDndShield()">Shield: ON</button>
+          <button class="btn btn-soft" id="ytStrictBtn" onclick="toggleYoutubeStrict()">YouTube Block: OFF</button>
+        </div>
+        <button class="btn btn-outline" onclick="testBlockerNow()">Test Social Blocker (60s)</button>
+      </div>
+    </main>
+
+    <!-- TAB 4: ANALYTICS -->
+    <main id="view-analytics" class="view">
+      <div class="sec-head">
+        <h2>Overall Progress &amp; Analytics</h2>
+        <span id="overallGradeBadge">Active</span>
+      </div>
+      <div class="hero-card">
+        <div class="hero-top">
+          <span class="badge-white">ALL CATEGORIES</span>
+          <span class="clock-txt" id="overallPctTxt">0% Today</span>
+        </div>
+        <div class="hero-title" id="overallHoursTxt">0.0 / 24.0 Hours Logged</div>
+        <div class="hero-sub" id="analyticsSubLine">Check off completed slots in Timetable to grow your daily score.</div>
+      </div>
+      <div class="card" id="categoryBarsContainer"></div>
+    </main>
+
+    <!-- Crisp White & Orange Bottom Nav -->
+    <nav class="bottom-nav">
+      <button class="nav-btn active" onclick="switchView('timetable', this)">
+        <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="3"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        <span>Timetable</span>
+      </button>
+      <button class="nav-btn" onclick="switchView('walk', this)">
+        <svg viewBox="0 0 24 24"><path d="M12 21s-7-4.35-7-10a7 7 0 1 1 14 0c0 5.65-7 10-7 10z"/><circle cx="12" cy="11" r="2.5"/></svg>
+        <span>GPS Map</span>
+      </button>
+      <button class="nav-btn" onclick="switchView('steps', this)">
+        <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        <span>Fit &amp; Shield</span>
+      </button>
+      <button class="nav-btn" onclick="switchView('analytics', this)">
+        <svg viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+        <span>Analytics</span>
+      </button>
+    </nav>
+  </div>
+</div>
+
+<!-- MODAL: ADD / EDIT TIMETABLE SLOT -->
+<div class="modal-backdrop" id="slotModal" onclick="if(event.target===this) closeSlotModal()">
+  <div class="modal-sheet">
+    <div class="modal-head">
+      <h3 id="slotModalTitle">Add Timetable Block</h3>
+      <button class="btn btn-soft btn-sm" onclick="closeSlotModal()">Close</button>
+    </div>
+    <input type="hidden" id="editSlotId" />
+    <label class="field-label">Activity Title</label>
+    <input class="input-box" id="slotTitleInput" placeholder="e.g. Linux Lab & Docker Practice" />
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+      <div>
+        <label class="field-label">Start Time</label>
+        <input class="input-box" id="slotStartInput" type="time" value="09:00" />
+      </div>
+      <div>
+        <label class="field-label">End Time</label>
+        <input class="input-box" id="slotEndInput" type="time" value="10:00" />
+      </div>
+    </div>
+    <label class="field-label">Category</label>
+    <select class="input-box" id="slotCatInput">
+      <option value="Study">Study (Auto DND &amp; App Shield)</option>
+      <option value="Workout">Workout</option>
+      <option value="Sleep">Sleep</option>
+      <option value="Wellness">Wellness</option>
+      <option value="Personal">Personal</option>
+    </select>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:16px;">
+      <button class="btn btn-orange" onclick="saveSlotForm()">Save &amp; Sync Alarms</button>
+      <button class="btn btn-danger-soft" id="btnDeleteSlot" onclick="deleteCurrentSlot()" style="display:none;">Delete Slot</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: PROFILE & ACCOUNT SETTINGS -->
+<div class="modal-backdrop" id="profileModal" onclick="if(event.target===this) closeProfileModal()">
+  <div class="modal-sheet">
+    <div class="modal-head">
+      <h3>Profile &amp; Account</h3>
+      <button class="btn btn-soft btn-sm" onclick="closeProfileModal()">Close</button>
+    </div>
+    <p style="font-size:12px; color:var(--muted); margin-bottom:10px;" id="modalAccountMeta">Signed in</p>
+    <label class="field-label">Display Name</label>
+    <input class="input-box" id="editProfName" />
+    <label class="field-label">Daily Goal</label>
+    <input class="input-box" id="editProfGoal" />
+    <label class="field-label">Step Target</label>
+    <input class="input-box" id="editProfSteps" type="number" />
+    <button class="btn btn-orange" style="margin-top:14px;" onclick="updateProfileFromModal()">Update Profile</button>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px;">
+      <button class="btn btn-soft" onclick="exportLocalBackup()">Export JSON</button>
+      <button class="btn btn-outline" onclick="resetDefaultSchedule()">Reset 16 Slots</button>
+    </div>
+    <button class="btn btn-danger-soft" style="margin-top:10px;" onclick="signOutUser()">Sign Out</button>
+  </div>
+</div>
+
+<script>
+const DEFAULT_SLOTS = [
+  { id: 1, start: "06:00", end: "06:30", title: "Fresh & meditation", category: "Wellness" },
+  { id: 2, start: "06:30", end: "08:00", title: "Walking", category: "Workout" },
+  { id: 3, start: "08:00", end: "09:00", title: "Bath & breakfast", category: "Personal" },
+  { id: 4, start: "09:00", end: "13:00", title: "Linux course & Tutedude", category: "Study" },
+  { id: 5, start: "13:00", end: "14:00", title: "Lunch & break", category: "Personal" },
+  { id: 6, start: "14:00", end: "17:30", title: "YouTube course & project", category: "Study" },
+  { id: 7, start: "17:30", end: "18:00", title: "Coffee break", category: "Personal" },
+  { id: 8, start: "18:00", end: "19:00", title: "Walk and exercise", category: "Workout" },
+  { id: 9, start: "19:00", end: "19:30", title: "Fresh / relax", category: "Personal" },
+  { id: 10, start: "19:30", end: "20:30", title: "Break / fresh / outside", category: "Personal" },
+  { id: 11, start: "20:30", end: "21:00", title: "Family time", category: "Personal" },
+  { id: 12, start: "21:00", end: "21:30", title: "Dinner / work", category: "Personal" },
+  { id: 13, start: "21:30", end: "22:15", title: "Aptitude", category: "Study" },
+  { id: 14, start: "22:15", end: "23:00", title: "English", category: "Study" },
+  { id: 15, start: "23:00", end: "23:45", title: "Wrap up a day / time pass", category: "Personal" },
+  { id: 16, start: "23:45", end: "06:00", title: "Sleep", category: "Sleep" }
+];
+
+const BLANK_STARTER = [
+  { id: 1, start: "06:30", end: "07:30", title: "Morning Walk & Exercise", category: "Workout" },
+  { id: 2, start: "09:00", end: "12:00", title: "Deep Focus Study Block", category: "Study" },
+  { id: 3, start: "23:00", end: "06:30", title: "Night Sleep", category: "Sleep" }
+];
+
+const todayKey = new Date().toISOString().slice(0, 10);
+let appData = JSON.parse(localStorage.getItem("daysync_v3_db") || "null") || {
+  user: null,
+  onboarded: false,
+  slots: JSON.parse(JSON.stringify(DEFAULT_SLOTS)),
+  completed: {},
+  stepsByDate: {},
+  walks: [],
+  dndEnabled: true,
+  ytStrict: false
+};
+
+let authMode = "mobile";
+let pendingOtp = "";
+let pendingIdentity = "";
+let tempAvatarDataUrl = "";
+
+function saveDB() {
+  localStorage.setItem("daysync_v3_db", JSON.stringify(appData));
+}
+
+function slotDurationMins(slot) {
+  const s = toMins(slot.start);
+  const e = toMins(slot.end);
+  return e > s ? (e - s) : (1440 - s + e);
+}
+
+function toMins(hhmm) {
+  const [h, m] = hhmm.split(":").map(Number);
+  return h * 60 + m;
+}
+
+function fmtHM(mins) {
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return `${h}h ${String(m).padStart(2, "0")}m`;
+}
+
+// AUTH & ONBOARDING FLOW
+function showScreen(screenId) {
+  document.querySelectorAll(".screen-page").forEach(s => s.classList.remove("active"));
+  document.getElementById("mainApp").classList.remove("active");
+  if (screenId === "main") {
+    document.getElementById("mainApp").classList.add("active");
+    hydrateHeader();
+    renderSlots();
+    renderWalkHistory();
+    updateStepUI();
+    refreshPermissionBadges();
+    syncAlarmsSilently();
+  } else {
+    document.getElementById(screenId).classList.add("active");
+  }
+}
+
+function setAuthMode(mode) {
+  authMode = mode;
+  document.getElementById("tabMobile").classList.toggle("active", mode === "mobile");
+  document.getElementById("tabEmail").classList.toggle("active", mode === "email");
+  document.getElementById("authMobileBox").style.display = mode === "mobile" ? "block" : "none";
+  document.getElementById("authEmailBox").style.display = mode === "email" ? "block" : "none";
+}
+
+function sendLoginOtp() {
+  if (authMode === "mobile") {
+    const m = document.getElementById("authMobileInput").value.trim();
+    if (!/^\d{10}$/.test(m)) { alert("Please enter a valid 10-digit mobile number."); return; }
+    pendingIdentity = "+91 " + m;
+  } else {
+    const e = document.getElementById("authEmailInput").value.trim();
+    if (!e.includes("@")) { alert("Please enter a valid email address."); return; }
+    pendingIdentity = e;
+  }
+  pendingOtp = String(Math.floor(100000 + Math.random() * 900000));
+  const banner = document.getElementById("otpDemoBanner");
+  banner.textContent = `Verification OTP for ${pendingIdentity}: ${pendingOtp}`;
+  banner.style.display = "block";
+  document.getElementById("otpVerifyBox").style.display = "block";
+  document.getElementById("otpInput").value = pendingOtp;
+}
+
+function verifyLoginOtp() {
+  const entered = document.getElementById("otpInput").value.trim();
+  if (entered !== pendingOtp) { alert("Incorrect OTP. Check the orange OTP banner above."); return; }
+  appData.user = {
+    identity: pendingIdentity,
+    name: appData.user?.name || "",
+    goal: appData.user?.goal || "Daily Study & Fitness Mastery",
+    stepGoal: appData.user?.stepGoal || 10000,
+    avatar: appData.user?.avatar || ""
+  };
+  saveDB();
+  showScreen("screen-profile");
+}
+
+function quickGuestLogin() {
+  appData.user = {
+    identity: "Local Device Account",
+    name: "Omkar Joshi",
+    goal: "DevOps, Study & Fitness Routine",
+    stepGoal: 10000,
+    avatar: ""
+  };
+  document.getElementById("profName").value = appData.user.name;
+  saveDB();
+  showScreen("screen-profile");
+}
+
+function handleAvatarUpload(ev) {
+  const file = ev.target.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    tempAvatarDataUrl = e.target.result;
+    document.getElementById("setupAvatarPreview").innerHTML = `<img src="${tempAvatarDataUrl}" alt="Avatar" />`;
+  };
+  reader.readAsDataURL(file);
+}
+
+function saveProfileAndNext() {
+  const name = document.getElementById("profName").value.trim() || "DaySync User";
+  const goal = document.getElementById("profGoal").value.trim() || "Daily Productivity";
+  const stepGoal = Math.max(1000, parseInt(document.getElementById("profStepsGoal").value, 10) || 10000);
+  const starter = document.getElementById("profStarter").value;
+
+  appData.user = {
+    ...(appData.user || { identity: "Local Account" }),
+    name, goal, stepGoal,
+    avatar: tempAvatarDataUrl || appData.user?.avatar || ""
+  };
+  if (!appData.onboarded) {
+    appData.slots = JSON.parse(JSON.stringify(starter === "blank" ? BLANK_STARTER : DEFAULT_SLOTS));
+  }
+  saveDB();
+  showScreen("screen-perms");
+  refreshPermissionBadges();
+}
+
+function finishOnboarding() {
+  appData.onboarded = true;
+  saveDB();
+  showScreen("main");
+}
+
+function hydrateHeader() {
+  const u = appData.user || { name: "DaySync", goal: "Local Offline DB", stepGoal: 10000 };
+  document.getElementById("headerUserName").textContent = u.name;
+  document.getElementById("headerSubText").textContent =
+    (window.DaySyncNative && window.DaySyncNative.isNativeApp()) ? `Android Native • ${u.goal}` : u.goal;
+  const av = document.getElementById("headerAvatar");
+  if (u.avatar) {
+    av.innerHTML = `<img src="${u.avatar}" alt="Profile" />`;
+  } else {
+    const initials = u.name.split(" ").map(p => p[0] || "").join("").slice(0, 2).toUpperCase() || "DS";
+    av.textContent = initials;
+  }
+  document.getElementById("stepGoalLabel").textContent = `/ ${(u.stepGoal || 10000).toLocaleString()} STEPS`;
+}
+
+// CUSTOM TIMETABLE RENDER + CRUD
+function getActiveSlotIndex(nowMins) {
+  for (let i = 0; i < appData.slots.length; i++) {
+    const s = toMins(appData.slots[i].start);
+    const e = toMins(appData.slots[i].end);
+    if (e > s) {
+      if (nowMins >= s && nowMins < e) return i;
+    } else {
+      if (nowMins >= s || nowMins < e) return i;
+    }
+  }
+  return 0;
+}
+
+function renderSlots() {
+  appData.slots.sort((a, b) => toMins(a.start) - toMins(b.start));
+  const now = new Date();
+  const nowMins = now.getHours() * 60 + now.getMinutes();
+  const activeIdx = getActiveSlotIndex(nowMins);
+  const doneMap = appData.completed[todayKey] || {};
+
+  let studyM = 0, workoutM = 0, sleepM = 0;
+  appData.slots.forEach(s => {
+    const m = slotDurationMins(s);
+    if (s.category === "Study") studyM += m;
+    else if (s.category === "Workout") workoutM += m;
+    else if (s.category === "Sleep") sleepM += m;
+  });
+  document.getElementById("kpiStudy").textContent = fmtHM(studyM);
+  document.getElementById("kpiWorkout").textContent = fmtHM(workoutM);
+  document.getElementById("kpiSleep").textContent = fmtHM(sleepM);
+
+  const checkSvg = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+  const editSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+
+  const html = appData.slots.map((slot, idx) => {
+    const isDone = !!doneMap[slot.id];
+    const isNow = idx === activeIdx;
+    const mins = slotDurationMins(slot);
+    return `
+      <div class="slot-item ${isNow ? 'now' : ''} ${isDone ? 'done' : ''}">
+        <div class="slot-left" onclick="toggleSlotDone(${slot.id})">
+          <div class="chk ${isDone ? 'checked' : ''}">${isDone ? checkSvg : ''}</div>
+          <div>
+            <div class="slot-time">${slot.start} – ${slot.end} (${mins}m)</div>
+            <div class="slot-name">${slot.title}</div>
+          </div>
+        </div>
+        <div class="slot-right">
+          <span class="cat-tag ${slot.category}">${slot.category}</span>
+          <button class="mini-edit-btn" onclick="openSlotModal(${slot.id})" aria-label="Edit">${editSvg}</button>
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  document.getElementById("slotsContainer").innerHTML = html || '<div class="card">No blocks yet. Tap + Add Slot to build your schedule.</div>';
+  renderAnalytics();
+}
+
+function toggleSlotDone(id) {
+  if (!appData.completed[todayKey]) appData.completed[todayKey] = {};
+  appData.completed[todayKey][id] = !appData.completed[todayKey][id];
+  saveDB();
+  renderSlots();
+}
+
+function openSlotModal(id) {
+  const modal = document.getElementById("slotModal");
+  const delBtn = document.getElementById("btnDeleteSlot");
+  if (id !== null) {
+    const slot = appData.slots.find(s => s.id === id);
+    if (!slot) return;
+    document.getElementById("slotModalTitle").textContent = "Edit Timetable Block";
+    document.getElementById("editSlotId").value = String(slot.id);
+    document.getElementById("slotTitleInput").value = slot.title;
+    document.getElementById("slotStartInput").value = slot.start;
+    document.getElementById("slotEndInput").value = slot.end;
+    document.getElementById("slotCatInput").value = slot.category;
+    delBtn.style.display = "inline-flex";
+  } else {
+    document.getElementById("slotModalTitle").textContent = "Add Timetable Block";
+    document.getElementById("editSlotId").value = "";
+    document.getElementById("slotTitleInput").value = "";
+    document.getElementById("slotStartInput").value = "09:00";
+    document.getElementById("slotEndInput").value = "10:00";
+    document.getElementById("slotCatInput").value = "Study";
+    delBtn.style.display = "none";
+  }
+  modal.classList.add("open");
+}
+
+function closeSlotModal() { document.getElementById("slotModal").classList.remove("open"); }
+
+function saveSlotForm() {
+  const idStr = document.getElementById("editSlotId").value;
+  const title = document.getElementById("slotTitleInput").value.trim();
+  const start = document.getElementById("slotStartInput").value;
+  const end = document.getElementById("slotEndInput").value;
+  const category = document.getElementById("slotCatInput").value;
+
+  if (!title || !start || !end) { alert("Please fill title, start time, and end time."); return; }
+
+  if (idStr) {
+    const idx = appData.slots.findIndex(s => s.id === Number(idStr));
+    if (idx >= 0) appData.slots[idx] = { id: Number(idStr), start, end, title, category };
+  } else {
+    const newId = appData.slots.reduce((m, s) => Math.max(m, s.id), 0) + 1;
+    appData.slots.push({ id: newId, start, end, title, category });
+  }
+  saveDB();
+  closeSlotModal();
+  renderSlots();
+  syncAlarmsSilently();
+}
+
+function deleteCurrentSlot() {
+  const id = Number(document.getElementById("editSlotId").value);
+  appData.slots = appData.slots.filter(s => s.id !== id);
+  saveDB();
+  closeSlotModal();
+  renderSlots();
+  syncAlarmsSilently();
+}
+
+function updateLiveClock() {
+  if (!appData.slots.length) return;
+  const now = new Date();
+  document.getElementById("liveClock").textContent = now.toTimeString().slice(0, 8);
+  const nowSecs = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
+  const idx = getActiveSlotIndex(Math.floor(nowSecs / 60));
+  const cur = appData.slots[idx];
+  const nxt = appData.slots[(idx + 1) % appData.slots.length];
+
+  let startSecs = toMins(cur.start) * 60;
+  let endSecs = toMins(cur.end) * 60;
+  let curAdjusted = nowSecs;
+  if (endSecs <= startSecs) {
+    endSecs += 86400;
+    if (curAdjusted < startSecs) curAdjusted += 86400;
+  }
+  const rem = Math.max(0, endSecs - curAdjusted);
+  const total = Math.max(1, endSecs - startSecs);
+  const pct = Math.min(100, Math.max(0, ((total - rem) / total) * 100));
+
+  const hh = String(Math.floor(rem / 3600)).padStart(2, "0");
+  const mm = String(Math.floor((rem % 3600) / 60)).padStart(2, "0");
+  const ss = String(rem % 60).padStart(2, "0");
+
+  document.getElementById("activeCatBadge").textContent = `NOW • ${cur.category.toUpperCase()}`;
+  document.getElementById("activeTitle").textContent = cur.title;
+  document.getElementById("activeRange").textContent = `${cur.start} – ${cur.end} (${slotDurationMins(cur)} mins)`;
+  document.getElementById("countdownTxt").textContent = `${hh}:${mm}:${ss}`;
+  document.getElementById("upNextTxt").textContent = `Up next: ${nxt.title} (${nxt.start})`;
+  document.getElementById("slotProgFill").style.width = `${pct.toFixed(1)}%`;
+}
+
+// LIVE STREET MAP (CartoDB Voyager / OSM) + FREE OPEN-METEO WEATHER + NOMINATIM LOCATION
+let map = null, userMarker = null, routePolyline = null;
+let isWalking = false, walkPoints = [], walkStartTime = 0, walkTimer = null, latestCoord = null, weatherLoaded = false;
+
+function initLiveMap() {
+  if (map || typeof L === "undefined") return;
+  map = L.map("liveLeafletMap", { zoomControl: true }).setView([18.5204, 73.8567], 16);
+  L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
+    maxZoom: 19,
+    attribution: "&copy; OpenStreetMap &copy; CARTO"
+  }).addTo(map);
+
+  const pulseIcon = L.divIcon({
+    className: "",
+    html: '<div style="width:16px;height:16px;border-radius:50%;background:#FF6A00;border:3px solid #FFFFFF;box-shadow:0 0 12px rgba(255,106,0,0.85);"></div>',
+    iconSize: [16, 16], iconAnchor: [8, 8]
+  });
+  userMarker = L.marker([18.5204, 73.8567], { icon: pulseIcon }).addTo(map);
+  routePolyline = L.polyline([], { color: "#FF6A00", weight: 5, opacity: 0.95 }).addTo(map);
+}
+
+function fetchFreeWeatherAndCity(lat, lon) {
+  if (weatherLoaded) return;
+  weatherLoaded = true;
+  fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current_weather=true`)
+    .then(r => r.json())
+    .then(d => {
+      if (d?.current_weather) {
+        document.getElementById("weatherBadge").textContent = `${Math.round(d.current_weather.temperature)}°C • Live`;
+      }
+    }).catch(() => {});
+
+  fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}`)
+    .then(r => r.json())
+    .then(d => {
+      const place = d?.address?.suburb || d?.address?.city || d?.address?.town || d?.address?.county;
+      if (place && !isWalking) {
+        document.getElementById("mapCoordBadge").textContent = `GPS • ${place}`;
+      }
+    }).catch(() => {});
+}
+
+function haversineKm(lat1, lon1, lat2, lon2) {
+  const R = 6371;
+  const dLat = (lat2 - lat1) * Math.PI / 180;
+  const dLon = (lon2 - lon1) * Math.PI / 180;
+  const a = Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLon/2)**2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function handleIncomingGps(lat, lon, acc) {
+  latestCoord = { lat, lon };
+  document.getElementById("gpsStatusTxt").textContent = `GPS Lock (±${Math.round(acc || 10)}m)`;
+  fetchFreeWeatherAndCity(lat, lon);
+  if (map && userMarker) {
+    userMarker.setLatLng([lat, lon]);
+    map.panTo([lat, lon]);
+  }
+  if (isWalking) {
+    const prev = walkPoints[walkPoints.length - 1];
+    if (!prev || haversineKm(prev.lat, prev.lon, lat, lon) >= 0.003) {
+      walkPoints.push({ lat, lon });
+      if (routePolyline) routePolyline.setLatLngs(walkPoints.map(p => [p.lat, p.lon]));
+      updateWalkMetrics();
+    }
+  }
+}
+
+window.onNativeLocationUpdate = function(lat, lon, acc) { handleIncomingGps(lat, lon, acc); };
+
+function recenterLiveMap() {
+  if (map) {
+    map.invalidateSize();
+    if (latestCoord) map.setView([latestCoord.lat, latestCoord.lon], 17);
+  }
+  if (window.DaySyncNative) window.DaySyncNative.requestAllMobilePermissions();
+}
+
+function updateWalkMetrics() {
+  let dist = 0;
+  for (let i = 1; i < walkPoints.length; i++) {
+    dist += haversineKm(walkPoints[i-1].lat, walkPoints[i-1].lon, walkPoints[i].lat, walkPoints[i].lon);
+  }
+  const secs = Math.floor((Date.now() - walkStartTime) / 1000);
+  const mm = String(Math.floor(secs / 60)).padStart(2, "0");
+  const ss = String(secs % 60).padStart(2, "0");
+  document.getElementById("walkDist").textContent = `${dist.toFixed(2)} km`;
+  document.getElementById("walkTime").textContent = `${mm}:${ss}`;
+  document.getElementById("walkPace").textContent = dist > 0.02 ? `${((secs/60)/dist).toFixed(1)} m/km` : "--:--";
+  document.getElementById("mapCoordBadge").textContent = `RECORDING • ${walkPoints.length} PTS`;
+  return { dist, secs };
+}
+
+function toggleWalkTracking() {
+  const btn = document.getElementById("btnToggleWalk");
+  if (isWalking) {
+    isWalking = false;
+    clearInterval(walkTimer);
+    const { dist, secs } = updateWalkMetrics();
+    if (dist > 0.01) {
+      appData.walks.unshift({ date: todayKey, dist: dist.toFixed(2), mins: Math.max(1, Math.round(secs / 60)) });
+      saveDB();
+      renderWalkHistory();
+    }
+    btn.textContent = "Start Live Walk";
+    document.getElementById("gpsStatusTxt").textContent = "Walk Saved";
+    return;
+  }
+  isWalking = true;
+  walkPoints = latestCoord ? [latestCoord] : [];
+  if (routePolyline) routePolyline.setLatLngs(walkPoints.map(p => [p.lat, p.lon]));
+  walkStartTime = Date.now();
+  btn.textContent = "Stop & Save Walk";
+  document.getElementById("gpsStatusTxt").textContent = "Recording Live...";
+  walkTimer = setInterval(updateWalkMetrics, 1000);
+  if ("geolocation" in navigator) {
+    navigator.geolocation.watchPosition(
+      pos => handleIncomingGps(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy),
+      () => {},
+      { enableHighAccuracy: true, maximumAge: 1000 }
+    );
+  }
+}
+
+function renderWalkHistory() {
+  const el = document.getElementById("walkHistoryList");
+  if (!appData.walks.length) { el.textContent = "No walks recorded yet."; return; }
+  el.innerHTML = appData.walks.slice(0, 5).map(w =>
+    `<div style="padding:6px 0; border-bottom:1px solid #F8E8DA;"><strong>${w.date}</strong> — ${w.dist} km in ${w.mins} mins</div>`
+  ).join("");
+}
+
+// STEPS & PERMISSIONS
+function updateStepUI() {
+  const steps = appData.stepsByDate[todayKey] || 0;
+  const goal = appData.user?.stepGoal || 10000;
+  document.getElementById("stepCountBig").textContent = steps.toLocaleString();
+  const circumference = 427.3;
+  const pct = Math.min(1, steps / goal);
+  document.getElementById("stepRingArc").style.strokeDashoffset = (circumference * (1 - pct)).toFixed(1);
+}
+
+window.onNativeStepUpdate = function(hwSteps) {
+  if (hwSteps >= (appData.stepsByDate[todayKey] || 0)) {
+    appData.stepsByDate[todayKey] = hwSteps;
+    saveDB();
+    updateStepUI();
+  }
+};
+
+function setBadge(id, ok, grantText = "GRANT") {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.textContent = ok ? "GRANTED" : grantText;
+  el.className = `status-pill ${ok ? "ok" : "req"}`;
+}
+
+function refreshPermissionBadges() {
+  if (!window.DaySyncNative || !window.DaySyncNative.isNativeApp()) return;
+  try {
+    const p = JSON.parse(window.DaySyncNative.getPermissionStatusJson());
+    setBadge("perm-usage", p.usage);
+    setBadge("perm-overlay", p.overlay);
+    setBadge("perm-dnd", p.dnd);
+    setBadge("perm-gpscal", p.gps && p.calendar && p.exactAlarm);
+    setBadge("wiz-gps", p.gps, "ALLOW");
+    setBadge("wiz-alarm", p.notif && p.exactAlarm, "ALLOW");
+    setBadge("wiz-cal", p.calendar, "ALLOW");
+    setBadge("wiz-usage", p.usage && p.overlay, "ALLOW");
+    setBadge("wiz-dnd", p.dnd, "ALLOW");
+  } catch (_e) {}
+}
+
+function grantPerm(type) {
+  if (!window.DaySyncNative || !window.DaySyncNative.isNativeApp()) {
+    alert("Install the DaySync Android APK to grant native system permissions.");
+    return;
+  }
+  if (type === "usage") window.DaySyncNative.openUsageAccessSettings();
+  else if (type === "overlay") window.DaySyncNative.openOverlaySettings();
+  else if (type === "dnd") window.DaySyncNative.openDndSettings();
+  else if (type === "exact") window.DaySyncNative.openExactAlarmSettings();
+  else window.DaySyncNative.requestAllMobilePermissions();
+}
+
+function toggleDndShield() {
+  appData.dndEnabled = !appData.dndEnabled;
+  saveDB();
+  document.getElementById("dndToggleBtn").textContent = `Shield: ${appData.dndEnabled ? "ON" : "OFF"}`;
+  if (window.DaySyncNative) window.DaySyncNative.setStudyDndEnabled(appData.dndEnabled);
+}
+
+function toggleYoutubeStrict() {
+  appData.ytStrict = !appData.ytStrict;
+  saveDB();
+  document.getElementById("ytStrictBtn").textContent = `YouTube Block: ${appData.ytStrict ? "ON" : "OFF"}`;
+  if (window.DaySyncNative) window.DaySyncNative.setBlockYoutubeStrict(appData.ytStrict);
+}
+
+function testBlockerNow() {
+  if (window.DaySyncNative && window.DaySyncNative.isNativeApp()) {
+    window.DaySyncNative.testBlocker60Sec();
+    alert("60-second Blocker Test active! Open Instagram, WhatsApp, or Facebook now.");
+  }
+}
+
+// ANALYTICS
+function renderAnalytics() {
+  const doneMap = appData.completed[todayKey] || {};
+  const cats = ["Study", "Workout", "Sleep", "Wellness", "Personal"];
+  let totalTargetMins = 0, totalDoneMins = 0;
+
+  const html = cats.map(cat => {
+    const catSlots = appData.slots.filter(s => s.category === cat);
+    const targetM = catSlots.reduce((a, b) => a + slotDurationMins(b), 0);
+    const doneM = catSlots.filter(s => doneMap[s.id]).reduce((a, b) => a + slotDurationMins(b), 0);
+    totalTargetMins += targetM;
+    totalDoneMins += doneM;
+    const pct = targetM ? Math.round((doneM / targetM) * 100) : 0;
+    return `
+      <div class="cat-bar-row">
+        <div class="cat-bar-top">
+          <span>${cat} (${(doneM/60).toFixed(1)}h / ${(targetM/60).toFixed(1)}h)</span>
+          <span style="color:var(--orange);">${pct}%</span>
+        </div>
+        <div class="cat-bar-bg"><div class="cat-bar-fill" style="width:${pct}%"></div></div>
+      </div>
+    `;
+  }).join("");
+
+  const overallPct = totalTargetMins ? Math.round((totalDoneMins / totalTargetMins) * 100) : 0;
+  document.getElementById("categoryBarsContainer").innerHTML = html;
+  document.getElementById("overallPctTxt").textContent = `${overallPct}% Today`;
+  document.getElementById("overallHoursTxt").textContent = `${(totalDoneMins/60).toFixed(1)} / ${(totalTargetMins/60).toFixed(1)} Hours Logged`;
+  document.getElementById("overallGradeBadge").textContent =
+    overallPct >= 85 ? "Grade: S" : overallPct >= 65 ? "Grade: A" : overallPct >= 40 ? "Grade: B" : "Grade: Active";
+}
+
+// PROFILE MODAL & NATIVE SYNC
+function openProfileModal() {
+  const u = appData.user || { identity: "Local Account", name: "User", goal: "", stepGoal: 10000 };
+  document.getElementById("modalAccountMeta").textContent = `Account: ${u.identity}`;
+  document.getElementById("editProfName").value = u.name;
+  document.getElementById("editProfGoal").value = u.goal;
+  document.getElementById("editProfSteps").value = u.stepGoal || 10000;
+  document.getElementById("profileModal").classList.add("open");
+}
+function closeProfileModal() { document.getElementById("profileModal").classList.remove("open"); }
+
+function updateProfileFromModal() {
+  appData.user.name = document.getElementById("editProfName").value.trim() || appData.user.name;
+  appData.user.goal = document.getElementById("editProfGoal").value.trim() || appData.user.goal;
+  appData.user.stepGoal = Math.max(1000, parseInt(document.getElementById("editProfSteps").value, 10) || 10000);
+  saveDB();
+  hydrateHeader();
+  updateStepUI();
+  closeProfileModal();
+}
+
+function resetDefaultSchedule() {
+  appData.slots = JSON.parse(JSON.stringify(DEFAULT_SLOTS));
+  saveDB();
+  renderSlots();
+  syncAlarmsSilently();
+  closeProfileModal();
+}
+
+function signOutUser() {
+  appData.onboarded = false;
+  saveDB();
+  closeProfileModal();
+  showScreen("screen-auth");
+}
+
+function syncAlarmsSilently() {
+  if (window.DaySyncNative && window.DaySyncNative.isNativeApp()) {
+    window.DaySyncNative.syncAllAlarms(JSON.stringify(appData.slots));
+  }
+}
+
+function syncClockAppAlarms() {
+  if (window.DaySyncNative && window.DaySyncNative.isNativeApp()) {
+    const count = window.DaySyncNative.syncToClockAppNow(JSON.stringify(appData.slots));
+    alert(`Added ${count} daily alarms to your phone's Clock app!`);
+  } else {
+    alert("Install the Android APK to push alarms to your phone's Clock app.");
+  }
+}
+
+function syncCalendarOnly() {
+  if (window.DaySyncNative && window.DaySyncNative.isNativeApp()) {
+    const count = window.DaySyncNative.syncCalendarNow(JSON.stringify(appData.slots));
+    alert(count > 0 ? `Synced ${count} recurring daily slots to Calendar!` : "Please grant Calendar permission first.");
+  } else {
+    alert("Install the Android APK to sync directly with your phone Calendar.");
+  }
+}
+
+function exportLocalBackup() {
+  const blob = new Blob([JSON.stringify(appData, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `daysync-v3-backup-${todayKey}.json`;
+  a.click();
+}
+
+function switchView(name, btn) {
+  document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+  document.getElementById(`view-${name}`).classList.add("active");
+  if (btn) {
+    document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+  }
+  if (name === "walk") {
+    initLiveMap();
+    setTimeout(() => { if (map) map.invalidateSize(); }, 150);
+  }
+  if (name === "steps") refreshPermissionBadges();
+}
+
+// BOOTSTRAP
+document.getElementById("dndToggleBtn").textContent = `Shield: ${appData.dndEnabled ? "ON" : "OFF"}`;
+document.getElementById("ytStrictBtn").textContent = `YouTube Block: ${appData.ytStrict ? "ON" : "OFF"}`;
+if (appData.onboarded && appData.user) {
+  showScreen("main");
+} else {
+  showScreen("screen-auth");
+}
+updateLiveClock();
+setInterval(updateLiveClock, 1000);
+setInterval(refreshPermissionBadges, 3000);
+</script>
+</body>
+</html>
